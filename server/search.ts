@@ -3,6 +3,7 @@ import { discoveryConfigSchema, type DiscoveryConfig } from '../src/discovery-mo
 import { jobKey, jobSchema, uid, type Candidate, type Job, type RefreshResult } from '../src/model';
 import { discoverJobs } from './discovery';
 import { ServiceError } from './fireworks';
+import { matchesDiscoveryJob } from '../src/discovery-filter';
 
 export const searchSchema = discoveryConfigSchema;
 interface SearchConfig {
@@ -38,14 +39,6 @@ function normalized(raw: Partial<Job>): Job | null {
   } catch {
     return null;
   }
-}
-function matches(job: Job, input: DiscoveryConfig) {
-  const haystack = `${job.title} ${job.description}`.toLowerCase();
-  return (
-    (!input.roles.length || input.roles.some((r) => haystack.includes(r.toLowerCase()))) &&
-    (!input.locations.length ||
-      input.locations.some((l) => job.location.toLowerCase().includes(l.toLowerCase())))
-  );
 }
 async function json(url: string, config: SearchConfig, headers?: Record<string, string>) {
   const res = await (config.fetcher || fetch)(url, {
@@ -170,10 +163,12 @@ export async function refreshSources(
       return;
     }
     let matched = 0,
-      skipped = 0;
+      skipped = 0,
+      missingLocation = 0;
     for (const row of result.value) {
       const job = row && normalized(row);
-      if (!job || (!task.preview && !matches(job, input))) {
+      if (job && input.locations.length && !job.location.trim()) missingLocation++;
+      if (!job || !matchesDiscoveryJob(job, input)) {
         skipped++;
         continue;
       }
@@ -200,7 +195,7 @@ export async function refreshSources(
       matched,
       skipped,
       message: task.preview
-        ? 'Indexed previews from the past week. Open and verify the full posting; publication dates and availability are unverified.'
+        ? `Indexed previews from the past week. ${missingLocation ? `${missingLocation} previews lacked a structured job location and were excluded by your location filter. ` : ''}Open and verify the full posting; publication dates and availability are unverified.`
         : 'Checked the latest source response. Only matching records are shown; older pages are outside this refresh.',
     });
   });

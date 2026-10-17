@@ -69,7 +69,7 @@ describe('discovery source adapters', () => {
         web: {
           results: [
             {
-              title: 'Manager - Acme',
+              title: 'Operations Manager - Acme',
               url: 'https://www.linkedin.com/jobs/view/123',
               description: 'Search snippet',
             },
@@ -83,13 +83,13 @@ describe('discovery source adapters', () => {
         arbeitnow: false,
         webSearch: true,
         roles: ['Operations Manager'],
-        locations: ['Delhi'],
+        locations: [],
       }),
       { fetcher, braveKey: 'secret-search-test' },
     );
     const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
     expect(new URL(url).origin).toBe('https://api.search.brave.com');
-    expect(new URL(url).searchParams.get('q')).toContain('"Delhi"');
+    expect(new URL(url).searchParams.get('q')).toContain('"Operations Manager"');
     expect(new URL(url).searchParams.get('count')).toBe('20');
     expect(init.headers).toHaveProperty('X-Subscription-Token', 'secret-search-test');
     expect(fetcher).toHaveBeenCalledTimes(1);

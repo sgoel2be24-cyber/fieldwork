@@ -2,6 +2,7 @@ import { api } from './api';
 import { event, jobKey, refreshResultSchema, type AppState, type RefreshResult } from './model';
 import { discoveryConfigSchema, type DiscoveryConfig } from './discovery-model';
 import { getState, mutate } from './storage';
+import { discoveryQueryKey } from './discovery-filter';
 
 export function effectiveConfig(s: AppState): DiscoveryConfig {
   return {
@@ -59,6 +60,7 @@ export function mergeDiscovery(s: AppState, result: RefreshResult) {
   s.discovery.reports = result.reports;
   s.discovery.lastAdded = added;
   s.discovery.lastFinishedAt = new Date().toISOString();
+  s.discovery.lastSearchKey = discoveryQueryKey(effectiveConfig(s));
   s.discovery.error = result.reports.every((r) => r.status !== 'ok')
     ? 'No sources completed. Check the source messages and backend connection.'
     : '';

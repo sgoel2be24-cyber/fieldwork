@@ -4,7 +4,7 @@ The verified story is: configure an applicant → save a job and source resume �
 
 ## Automated checks
 
-`pnpm check` passed: TypeScript, **37 tests in 5 files**, and the production Chrome-extension build. The final build has no chunk-size warnings. Packages are pinned and `pnpm-lock.yaml` is included.
+`pnpm check` passed: TypeScript, **44 tests in 6 files**, and the production Chrome-extension build. The final build has no chunk-size warnings. Packages are pinned and `pnpm-lock.yaml` is included.
 
 | Boundary | Evidence |
 |---|---|
@@ -61,3 +61,13 @@ The local browser test is evidence for the implemented standard-form flow. It is
 - No new visual/browser inspection was performed for this change: the previous browser security restriction remains. The earlier screenshots and packaged-browser checks above describe the original application flow, not the new discovery UI. The new UI and background worker are typechecked and built; Chrome schedule behavior is verified with controlled alarm API doubles rather than waiting for a live 15-minute alarm.
 
 - Live running-backend check: refresh command → authenticated HTTP endpoint → live Arbeitnow feed → isolated in-memory inbox produced 100 candidates, released its running lease, preserved zero favorites/receipts, and reported the missing Brave credential separately. The applicant's browser workspace was not modified. Public count/status evidence is saved in `work/discovery-live-check.json` outside the source repository.
+
+
+## Location-filter regression — 17 October 2026
+
+- Root cause: refreshed results were merged with cached findings without reapplying the current role/location/source filters to the displayed inbox. Web-index previews also bypassed backend filters.
+- Added one shared matcher for backend results and cached UI data. It checks whole words in source location labels, excludes unknown locations when filtering, and applies selected-source and role filters. The edited location filters the display immediately; cached history and saved favorites remain intact.
+- Source reports are associated with their search criteria, so old report counts are not presented as a newer search. Unknown-location indexed previews are counted as skipped with an explicit message.
+- `pnpm check` passed: TypeScript, 44 tests in six files, and the production extension build. Seven new regression tests cover cached Berlin → India after a zero-result refresh, switching back without history loss, India versus Indiana/Indianapolis, unknown/remote locations, profile defaults and multiple locations, source changes, stale reports, and both feed/index adapter filtering.
+- Reloaded the installed Chrome extension with its existing storage preserved. The saved India search displayed `New finds 0`, `No matching opportunities for India`, and `100 cached finds ... are hidden`. A refresh exposed the selected web source as `Needs connection` for the missing backend Brave credential. No applicant data or favorites were deleted, and no application was sent.
+- UI evidence: `work/fieldwork-india-filter.png` outside the repository. The screenshot shows the updated India form; the inbox/status assertions above were verified from Chrome's accessibility state. Further UI capture stopped when Chrome became unavailable during user interaction.

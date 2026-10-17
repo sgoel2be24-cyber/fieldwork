@@ -4,6 +4,7 @@ import { jobKey, type AppState, type Candidate } from './model';
 import { type DiscoveryConfig } from './discovery-model';
 import { dispatch } from './dispatch';
 import { effectiveConfig } from './discovery';
+import { discoveryQueryKey, matchingDiscoveryCandidates } from './discovery-filter';
 import { inExtension } from './storage';
 import { Empty, Field, type Run } from './ui';
 
@@ -58,12 +59,27 @@ export function Discovery({
   });
   const persist = () => dispatch({ type: 'DISCOVERY_CONFIG', payload: config() });
   const active = state.discovery.runningUntil > now;
-  const effective = effectiveConfig(state);
+  // Filter immediately against the edited fields, even before Save/Refresh.
+  const draftState = {
+    ...state,
+    discovery: {
+      ...state.discovery,
+      config: {
+        ...settings,
+        roles: lines(roles),
+        locations: lines(locations),
+      },
+    },
+  };
+  const effective = effectiveConfig(draftState);
+  const reportsCurrent = state.discovery.lastSearchKey === discoveryQueryKey(effective);
   const next = state.discovery.lastAttemptAt
     ? Date.parse(state.discovery.lastAttemptAt) + state.discovery.config.intervalMinutes * 60_000
     : now;
   const savedKeys = new Set(state.jobs.map(jobKey));
-  const unsaved = state.discovery.inbox.filter((c) => !savedKeys.has(jobKey(c.job)));
+  const cached = state.discovery.inbox.filter((c) => !savedKeys.has(jobKey(c.job)));
+  const unsaved = matchingDiscoveryCandidates(cached, effective);
+  const hidden = cached.length - unsaved.length;
   const linkedin = new URL('https://www.linkedin.com/jobs/search/');
   linkedin.searchParams.set('keywords', effective.roles.join(' OR '));
   if (effective.locations.length) linkedin.searchParams.set('location', effective.locations[0]);
@@ -168,8 +184,9 @@ export function Discovery({
           </label>
           <p className="fine-print">
             Web search needs BRAVE_SEARCH_API_KEY on your backend and uses one search request per
-            refresh. It returns up to 20 indexed pages from the past week. These may include expired
-            jobs or results that are not individual vacancies.
+            refresh. Indexed previews without a structured job location are excluded when a location
+            filter is set. It returns up to 20 indexed pages from the past week. These may include
+            expired jobs or results that are not individual vacancies.
           </p>
           <Field
             label="Company boards to watch"
@@ -195,7 +212,11 @@ export function Discovery({
         </p>
         <div className="discovery-status" role="status">
           <span>Last checked: {time(state.discovery.lastFinishedAt)}</span>
-          <span>{state.discovery.lastAdded} new in the last completed refresh</span>
+          {reportsCurrent ? (
+            <span>{state.discovery.lastAdded} new in the last completed refresh</span>
+          ) : (
+            <span>Refresh to check the current search filters.</span>
+          )}
           {state.discovery.config.enabled ? (
             <span>
               Next check:{' '}
@@ -212,7 +233,7 @@ export function Discovery({
             {state.discovery.error}
           </p>
         ) : null}
-        {state.discovery.reports.length ? (
+        {state.discovery.reports.length && reportsCurrent ? (
           <div className="source-results" aria-label="Source refresh results">
             {state.discovery.reports.map((r) => (
               <div key={r.source} className="source-result">
@@ -239,6 +260,19 @@ export function Discovery({
             Search LinkedIn <ExternalLink size={14} />
           </a>
         </div>
+        {effective.locations.length ? (
+          <p className="info-note" role="status">
+            Showing locations matching: {effective.locations.join(' or ')}. Jobs with unknown
+            locations are hidden.
+          </p>
+        ) : null}
+        {hidden ? (
+          <p className="fine-print" role="status">
+            {hidden} cached {hidden === 1 ? 'find does' : 'finds do'} not match the current filters
+            or selected sources and {hidden === 1 ? 'is' : 'are'} hidden. Your saved Opportunities
+            are unchanged.
+          </p>
+        ) : null}
         <p className="muted">
           New means first found by Fieldwork. Check the original posting for its date and
           availability. The inbox keeps the latest 100 finds; saving a favorite moves it into
@@ -288,9 +322,17 @@ export function Discovery({
             ))}
           </div>
         ) : (
-          <Empty title="Your next find is a refresh away.">
-            Choose roles, locations, and sources above, then refresh. Favorites and dismissed jobs
-            will not reappear during the recent discovery history.
+          <Empty
+            title={
+              effective.locations.length
+                ? `No matching opportunities for ${effective.locations.join(' or ')}.`
+                : 'No opportunities match this search.'
+            }
+          >
+            Choose roles, locations, and sources above, then refresh. Arbeitnow mainly covers
+            Europe; no matching location may be available. Check each source result for connection
+            errors. Favorites and dismissed jobs will not reappear during the recent discovery
+            history.
           </Empty>
         )}
       </section>

@@ -89,6 +89,7 @@ export const discoveryStateSchema = z.object({
   seen: z.array(z.string().max(2000)).max(3000).default([]),
   lastAttemptAt: z.string().default(''),
   lastFinishedAt: z.string().default(''),
+  lastSearchKey: z.string().default(''),
   runningUntil: z.number().default(0),
   lastAdded: z.number().default(0),
   error: z.string().default(''),

@@ -65,6 +65,10 @@ Open **Discover jobs** in the sidebar. Choose role keywords and locations (up to
 
 Web search returns up to 20 indexed pages from the past week, including LinkedIn job links when indexed. It does not directly crawl LinkedIn or every website, prove that a page is an individual vacancy, or guarantee newly published/active jobs. Indexed snippets and shortened descriptions are labelled previews: open the original and provide a full job description before saving. For LinkedIn, use the employer application URL to run the application.
 
+Location filters match whole words in the source's job-location field. For example, India matches `Mumbai, India` but not `Indiana` or `Berlin`. A country is not inferred from an ambiguous city name or from mentions in the description. Unknown-location records, including web-index previews without structured locations, are excluded when a location filter is set; source reports count and explain excluded previews. A matching search query alone does not verify a job's location.
+
+Editing roles, locations, or source switches immediately filters the cached inbox; Berlin finds from an earlier search cannot remain visible under India. Cached records and saved favorites are retained. Source counts from an earlier query are hidden until the current query is refreshed.
+
 Every refresh reports per-source counts and failures; one source outage does not discard successful sources or your existing finds. No matches is different from a failed request. Network errors are retried on the next scheduled check, without a rapid retry loop.
 
 New discoveries enter **New finds**, separately from your saved Opportunities and application queue. Save favorites or dismiss unwanted results. The inbox keeps 100 recent finds and remembers 3,000 recent canonical URLs to avoid repeating favorites and dismissals. “New” means first seen by Fieldwork, not a verified publication date. Restoring a backup or pulling cloud data turns automatic discovery off on that device until explicitly re-enabled.
