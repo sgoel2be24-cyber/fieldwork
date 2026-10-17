@@ -230,6 +230,14 @@ export function makeJob(fields: Partial<Job> & Pick<Job, 'title' | 'url'>): Job 
   });
 }
 export async function backendHealth() {
-  return api<{ ok: boolean; aiConfigured: boolean; authConfigured: boolean }>('/api/health');
+  return api<{
+    ok: boolean;
+    aiConfigured: boolean;
+    authConfigured: boolean;
+    googleJobsConfigured: boolean;
+    googleJobsProvider: 'searchapi' | 'serpapi' | null;
+    googleJobsRequestLimit: number;
+    googleJobsBudgetPeriod: 'lifetime' | 'month';
+  }>('/api/health');
 }
 export { getConnection };

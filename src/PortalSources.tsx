@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExternalLink, PanelRightOpen } from 'lucide-react';
 import type { DiscoveryConfig } from './discovery-model';
 import { portalNames, portalSearchUrl, type Portal } from './portals';
 import { inExtension } from './storage';
 import { dispatch } from './dispatch';
 import type { Run } from './ui';
+import { backendHealth } from './commands';
 const portals: Portal[] = ['linkedin', 'naukri', 'indeed'];
 export function PortalSources({
   config,
@@ -24,6 +25,18 @@ export function PortalSources({
   busy: boolean;
 }) {
   const [message, setMessage] = useState('');
+  const [health, setHealth] = useState<Awaited<ReturnType<typeof backendHealth>> | null>(null);
+  useEffect(() => {
+    let active = true;
+    void backendHealth()
+      .then((h) => {
+        if (active) setHealth(h);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   return (
     <section className="panel form-panel">
       <div className="section-heading">
@@ -88,12 +101,34 @@ export function PortalSources({
         Scheduled discovery through Google Jobs
       </label>
       <p className="fine-print">
-        Requires SERPAPI_API_KEY on your backend. Uses indexed postings with links to the boards
-        selected below; it does not crawl these sites directly. First 10 results per location, up to
-        3 locations. To conserve quota, identical searches use a six-hour cache and the backend
-        stops at 200 requests per UTC calendar month. Refresh now respects this cache. Employer
-        feeds keep their usual 10/15-minute schedule.
+        Connect SearchApi.io (SEARCHAPI_API_KEY) or SerpApi (SERPAPI_API_KEY) on your backend. They
+        are different services and their keys cannot be interchanged. Uses indexed postings with
+        links to the boards selected below; it does not crawl these sites directly. First 10 results
+        per location, up to 3 locations. Identical searches use a six-hour cache. SearchApi.io has a
+        conservative 90-request trial cap with no automatic reset; SerpApi has a 200-request UTC
+        calendar-month cap. Refresh now respects these limits. Employer feeds keep their usual
+        10/15-minute schedule.
       </p>
+      <div className="button-row">
+        <button
+          className="button"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              setHealth(await backendHealth());
+            })
+          }
+        >
+          Check search connection
+        </button>
+        {health ? (
+          <span role="status" className="fine-print">
+            {health.googleJobsConfigured
+              ? `${health.googleJobsProvider === 'searchapi' ? 'SearchApi.io' : 'SerpApi'} key configured on backend · ${health.googleJobsRequestLimit} requests ${health.googleJobsBudgetPeriod === 'lifetime' ? 'total trial cap' : 'per UTC month'}. Refresh to verify provider access.`
+              : 'No search-provider key configured on backend. Browser imports remain available.'}
+          </span>
+        ) : null}
+      </div>
       <div className="button-row" role="group" aria-label="Job boards to include">
         {portals.map((p) => (
           <label key={p} className="discovery-option">

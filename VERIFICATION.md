@@ -4,7 +4,7 @@ The verified story is: configure an applicant → save a job and source resume �
 
 ## Automated checks
 
-`pnpm check` passed: TypeScript, **62 tests in 9 files**, and the production Chrome-extension build. The final build has no chunk-size warnings. Packages are pinned and `pnpm-lock.yaml` is included.
+`pnpm check` passed: TypeScript, **67 tests in 10 files**, and the production Chrome-extension build. The final build has no chunk-size warnings. Packages are pinned and `pnpm-lock.yaml` is included.
 
 | Boundary | Evidence |
 |---|---|
@@ -94,3 +94,13 @@ The local browser test is evidence for the implemented standard-form flow. It is
 - Persistent local usage reservations enforce a 200-request UTC calendar-month cap before network calls; six-hour cache, concurrency coalescing, restart preservation, failures and month rollover are tested. One backend process per usage file is assumed; other apps/devices have separate usage. Keys, raw queries and provider metadata are excluded from this file.
 - Running backend authenticated check: googleJobsConfigured=false, zero provider calls, source status unconfigured with setup guidance. No real SerpApi calls or subscriptions were made. Its live provider contract and index coverage remain unverified until a key is configured. Employer feed behavior is preserved.
 - TypeScript, 62 tests in nine files and extension production build passed. LinkedIn and Indeed access constraints were checked against their official policies; no security or login controls were bypassed.
+
+
+## Provider identification and SerpApi activation — 17 October 2026
+
+- The first supplied search key belonged to SearchApi.io, identified from the user's dashboard screenshot. SerpApi's account endpoint rejected it with 401; the rejected value was removed. Added explicit two-provider support, endpoint/authentication/response mapping and provider-aware backend health/UI to prevent this confusion. SearchApi.io compatibility remains controlled-test verified, with no credential stored or live provider request made.
+- SearchApi.io uses `https://www.searchapi.io/api/v1/search`, Bearer authentication, `jobs` / `apply_links` / `pagination`. SerpApi retains its fixed endpoint, `jobs_results` / `apply_options` / `serpapi_pagination`. Responses identify sources from validated destination hosts. SearchApi.io has an independent 90-request total cap that survives calendar-month rollover; SerpApi retains 200 requests per UTC month.
+- User subsequently supplied an explicitly identified SerpApi key. Stored only in ignored backend `.env.local`, mode 600, and restarted the backend. Official account endpoint returned HTTP 200, Free Plan, 250 monthly searches remaining before the search. No credential value was printed, committed, put in an archive or copied into memory.
+- Authenticated live backend refresh, head / India: HTTP 200, 10 provider records, two matched selected-board jobs, eight skipped. Matches: National Service Head – India & South Asia (Indeed, India) and Regional Sales Head – North & West India (LinkedIn, India). Original destination URLs and public evidence are in `work/serpapi-head-india-check.json` outside this repository. The provider reported a further page; scan coverage is partial. This verifies current SerpApi Google Jobs response mapping, not complete board coverage or employer vacancy acceptance.
+- Reloaded Chrome's installed extension. Backend status showed SerpApi configured. Enabled the Google Jobs source and clicked Refresh now under the preserved head/India settings. Chrome displayed New finds 2 and both job cards, plus cached timestamp and 1/200 backend request reservation count. The cached browser refresh made no second index request. Preserved three saved favorites and automatic-submission-off status. Existing automatic discovery remains off/manual; no applications were sent. Connection screenshot is `work/fieldwork-serpapi-connected.png` outside the repository.
+- `pnpm check` passed: TypeScript, 67 tests in ten files and production build. Five new tests cover provider-specific Bearer authentication and schema, wrong-provider credential isolation, trial cap persistence across month rollover, provider error redaction, single-link normalization, bad-domain/location exclusions and provider metadata without keys.

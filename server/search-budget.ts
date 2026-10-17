@@ -22,10 +22,12 @@ export class SearchBudget {
     private file: string,
     private limit = 200,
     private ttlMs = 6 * 60 * 60_000,
+    private period: 'month' | 'lifetime' = 'month',
   ) {}
   run(query: string, load: () => Promise<IndexPage>, now = Date.now()) {
     const task = this.chain.then(async () => {
-      const month = new Date(now).toISOString().slice(0, 7);
+      const month =
+        this.period === 'lifetime' ? 'lifetime' : new Date(now).toISOString().slice(0, 7);
       let state: z.infer<typeof storeSchema> = { month, requests: 0, cache: {} };
       try {
         state = storeSchema.parse(JSON.parse(await readFile(this.file, 'utf8')));
@@ -46,10 +48,11 @@ export class SearchBudget {
           fetchedAt: existing.at,
           requests: state.requests,
           limit: this.limit,
+          period: this.period,
         };
       if (state.requests >= this.limit)
         throw new ServiceError(
-          `Google Jobs monthly request cap reached (${this.limit}). Employer feeds and browser imports remain available.`,
+          `Google Jobs ${this.period === 'lifetime' ? 'trial/lifetime' : 'monthly'} request cap reached (${this.limit}). Employer feeds and browser imports remain available.`,
           503,
         );
       const persist = async () => {
@@ -74,6 +77,7 @@ export class SearchBudget {
         fetchedAt: now,
         requests: state.requests,
         limit: this.limit,
+        period: this.period,
       };
     });
     this.chain = task.catch(() => {});
@@ -85,4 +89,5 @@ export type BudgetPage = IndexPage & {
   fetchedAt: number;
   requests: number;
   limit: number;
+  period: 'month' | 'lifetime';
 };

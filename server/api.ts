@@ -9,6 +9,7 @@ import { employerPostingDetail, postingDetailSchema } from './smartrecruiters';
 export interface ApiConfig extends ProviderConfig {
   braveKey?: string;
   serpApiKey?: string;
+  searchApiKey?: string;
   indexBudget?: import('./search-budget').SearchBudget;
   appToken?: string;
   supabaseUrl?: string;
@@ -21,6 +22,7 @@ export const configFromEnv = (): ApiConfig => ({
   apiKey: process.env.FIREWORKS_API_KEY,
   braveKey: process.env.BRAVE_SEARCH_API_KEY,
   serpApiKey: process.env.SERPAPI_API_KEY,
+  searchApiKey: process.env.SEARCHAPI_API_KEY,
   model: process.env.FIREWORKS_MODEL,
   appToken: process.env.APP_TOKEN,
   supabaseUrl: process.env.SUPABASE_URL,
@@ -95,7 +97,10 @@ export async function handleApi(request: Request, config = configFromEnv()): Pro
       ok: true,
       provider: 'fireworks',
       webSearchConfigured: !!config.braveKey,
-      googleJobsConfigured: !!config.serpApiKey,
+      googleJobsConfigured: !!(config.searchApiKey || config.serpApiKey),
+      googleJobsProvider: config.searchApiKey ? 'searchapi' : config.serpApiKey ? 'serpapi' : null,
+      googleJobsRequestLimit: config.searchApiKey ? 90 : 200,
+      googleJobsBudgetPeriod: config.searchApiKey ? 'lifetime' : 'month',
       aiConfigured: !!config.apiKey && !!config.model,
       authConfigured:
         !!config.appToken || (!!config.supabaseUrl && !!config.supabaseKey && !!config.ownerId),
@@ -134,6 +139,7 @@ export async function handleApi(request: Request, config = configFromEnv()): Pro
           fetcher: config.fetcher,
           braveKey: config.braveKey,
           serpApiKey: config.serpApiKey,
+          searchApiKey: config.searchApiKey,
           indexBudget: config.indexBudget,
         }),
       );
