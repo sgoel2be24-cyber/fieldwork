@@ -1,0 +1,48 @@
+{
+  "name": "fieldwork",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "server": "node --env-file-if-exists=.env.local --import tsx server/start.ts",
+    "agent": "eve dev --no-ui --host 127.0.0.1 --port 2000 --no-default-extensions",
+    "build": "node --import tsx scripts/build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "setup": "node scripts/setup.mjs",
+    "format": "prettier --write src server scripts agent tests *.ts *.json index.html"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "3.0.71",
+    "@supabase/supabase-js": "2.99.3",
+    "ai": "7.0.137",
+    "docx": "9.12.0",
+    "eve": "0.80.1",
+    "lucide-react": "1.58.0",
+    "mammoth": "1.13.0",
+    "pdf-parse": "2.4.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.5.4"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.10",
+    "@types/chrome": "0.3.5",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "esbuild": "0.28.2",
+    "prettier": "3.9.10",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vite": "8.3.4",
+    "vitest": "5.0.5"
+  },
+  "packageManager": "pnpm@10.32.1"
+}
