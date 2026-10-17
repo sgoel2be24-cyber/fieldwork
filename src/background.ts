@@ -1,11 +1,21 @@
 import { captureJob, inspectPage, fillPage, submitPage, readConfirmation } from './form';
 import { getState, getConnection, mutate } from './storage';
 import { handleCommand, makeJob, prepareJob, type Command } from './commands';
-import { event, fingerprint, jobKey, uid, type FieldAnswer, type Job } from './model';
+import {
+  event,
+  fingerprint,
+  jobKey,
+  uid,
+  type AppState,
+  type FieldAnswer,
+  type Job,
+} from './model';
 import { knownAnswers, submissionGate, assessJob } from './policy';
 import { attachment } from './documents';
 import { reserveCloud, completeCloud, pushCloud } from './cloud';
 import { api } from './api';
+import { refreshDiscovery } from './discovery';
+import { reconcileDiscoveryAlarm } from './discovery-schedule';
 
 void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
 chrome.action.onClicked.addListener((tab) => {
@@ -283,6 +293,7 @@ async function queueTick() {
 }
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === 'fieldwork-queue') void queueTick();
+  if (alarm.name === 'fieldwork-discovery') void refreshDiscovery(false).catch(() => {});
 });
 chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
   if (
@@ -328,7 +339,10 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
       if (!result.result) throw new Error('No job information found.');
       return result.result;
     }
-    return handleCommand(command);
+    const result = await handleCommand(command);
+    if (['DISCOVERY_CONFIG', 'IMPORT', 'RESET', 'DEMO'].includes(command.type))
+      await syncDiscoveryAlarm();
+    return result;
   };
   task().then(
     (data) => reply({ ok: true, data }),
@@ -345,4 +359,22 @@ chrome.runtime.onStartup.addListener(() => {
         j.note = 'Browser restarted. Review the application before continuing.';
       }
   });
+});
+
+async function syncDiscoveryAlarm() {
+  await reconcileDiscoveryAlarm(await getState(), chrome.alarms);
+}
+// Chrome may discard alarms across browser restarts; reconcile at every worker start.
+void recovery.then(syncDiscoveryAlarm).catch(() => {});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.state) return;
+  const oldState = changes.state.oldValue as AppState | undefined;
+  const newState = changes.state.newValue as AppState | undefined;
+  if (
+    JSON.stringify(oldState?.discovery?.config) !== JSON.stringify(newState?.discovery?.config) ||
+    oldState?.discovery?.lastAttemptAt !== newState?.discovery?.lastAttemptAt ||
+    oldState?.settings?.demoMode !== newState?.settings?.demoMode
+  )
+    void syncDiscoveryAlarm().catch(() => {});
 });

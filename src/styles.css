@@ -1762,3 +1762,66 @@ textarea {
 .page-heading p:last-child {
   font-size: 13px;
 }
+
+.discovery-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  line-height: 1.5;
+}
+.discovery-option input {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  accent-color: #306b55;
+}
+.discovery-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  padding: 16px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.source-results {
+  border-top: 1px solid var(--line);
+}
+.source-result {
+  padding: 14px 0 4px;
+}
+.source-result > .pill {
+  display: inline-block;
+  margin: 6px 10px;
+  white-space: normal;
+}
+.discovery-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.discovery-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+  min-width: 0;
+}
+.discovery-card h3 {
+  margin: 12px 0 8px;
+  overflow-wrap: anywhere;
+}
+.discovery-card p {
+  line-height: 1.6;
+}
+.discovery-card small {
+  color: var(--muted);
+}
+.discovery-excerpt {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.discovery-card .button-row {
+  margin-top: 16px;
+}

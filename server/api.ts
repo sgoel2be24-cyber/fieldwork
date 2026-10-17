@@ -4,7 +4,9 @@ import { z } from 'zod';
 import { jobSchema, profileSchema, resumeSchema } from '../src/model';
 import { prepareAnswers, prepareApplication, ServiceError, type ProviderConfig } from './fireworks';
 import { discoverJobs, discoverySchema } from './discovery';
+import { refreshSources, searchSchema } from './search';
 export interface ApiConfig extends ProviderConfig {
+  braveKey?: string;
   appToken?: string;
   supabaseUrl?: string;
   supabaseKey?: string;
@@ -14,6 +16,7 @@ export interface ApiConfig extends ProviderConfig {
 }
 export const configFromEnv = (): ApiConfig => ({
   apiKey: process.env.FIREWORKS_API_KEY,
+  braveKey: process.env.BRAVE_SEARCH_API_KEY,
   model: process.env.FIREWORKS_MODEL,
   appToken: process.env.APP_TOKEN,
   supabaseUrl: process.env.SUPABASE_URL,
@@ -87,6 +90,7 @@ export async function handleApi(request: Request, config = configFromEnv()): Pro
     return respond({
       ok: true,
       provider: 'fireworks',
+      webSearchConfigured: !!config.braveKey,
       aiConfigured: !!config.apiKey && !!config.model,
       authConfigured:
         !!config.appToken || (!!config.supabaseUrl && !!config.supabaseKey && !!config.ownerId),
@@ -115,6 +119,13 @@ export async function handleApi(request: Request, config = configFromEnv()): Pro
         .parse(body);
       return respond({ answers: await prepareAnswers(fields, profile, resume, job, config) });
     }
+    if (path === '/api/discovery/refresh')
+      return respond(
+        await refreshSources(searchSchema.parse(body), {
+          fetcher: config.fetcher,
+          braveKey: config.braveKey,
+        }),
+      );
     if (path === '/api/discover')
       return respond({ jobs: await discoverJobs(discoverySchema.parse(body), config.fetcher) });
     if (path === '/api/extract') {

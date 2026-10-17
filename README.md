@@ -53,6 +53,22 @@ In **Connections**, leave the backend URL as `http://127.0.0.1:4317`, enter the 
 
 The first unattended resume strategy is intentionally extractive: AI selects relevant passages verbatim, prepends them, and preserves the original career history. Generated narrative and the cover letter are reviewable drafts and are not automatically submitted. Freeform form answers select supported passages rather than inventing achievements. This can be expanded to richer rewriting after evidence-quality evaluation.
 
+## Discover jobs automatically
+
+Open **Discover jobs** in the sidebar. Choose role keywords and locations (up to three of each), or leave them blank to use the first three targets in your profile. Filters match any chosen role and any chosen location; no location is fixed to London.
+
+- **Refresh now** saves the current search settings and fetches the selected sources immediately.
+- Turn **Automatic discovery** on, choose **10 or 15 minutes**, and save settings. The installed extension checks with its panel closed while Chrome and the backend are running. Chrome can delay alarms during sleep; no checks run while the browser or computer is off. The dashboard preview checks only while its page is open.
+- The **Arbeitnow** feed requires no extra key and covers recent European postings, not global coverage. Each refresh reads the latest 100 postings.
+- Add up to six `greenhouse/company` or `lever/company` board identifiers to watch employers. Each board refresh reads up to 100 postings from the existing bounded board import.
+- Enable **Broader web search** for one query per refresh against Brave's search index. Add `BRAVE_SEARCH_API_KEY` to the backend's ignored `.env.local` and restart the backend. Fireworks credentials do not provide a search index. This optional service has its own quota/billing; the key never enters the extension, backup, or cloud snapshot.
+
+Web search returns up to 20 indexed pages from the past week, including LinkedIn job links when indexed. It does not directly crawl LinkedIn or every website, prove that a page is an individual vacancy, or guarantee newly published/active jobs. Indexed snippets and shortened descriptions are labelled previews: open the original and provide a full job description before saving. For LinkedIn, use the employer application URL to run the application.
+
+Every refresh reports per-source counts and failures; one source outage does not discard successful sources or your existing finds. No matches is different from a failed request. Network errors are retried on the next scheduled check, without a rapid retry loop.
+
+New discoveries enter **New finds**, separately from your saved Opportunities and application queue. Save favorites or dismiss unwanted results. The inbox keeps 100 recent finds and remembers 3,000 recent canonical URLs to avoid repeating favorites and dismissals. “New” means first seen by Fieldwork, not a verified publication date. Restoring a backup or pulling cloud data turns automatic discovery off on that device until explicitly re-enabled.
+
 ## Try it without keys or real submissions
 
 Keep `pnpm dev` running, load the Chrome extension, and click **Try the demo** in the extension. It uses fictional `example.com` information and a local application at `http://127.0.0.1:5187/demo/application.html`.
@@ -66,7 +82,7 @@ Cloud sync is implemented as explicit **Push this device / Pull cloud version** 
 1. Use a Supabase project that you own. Run **supabase/setup.sql** in its SQL editor.
 2. Create a single email/password user for your dad in Supabase Auth. Disable public signups for this personal installation.
 3. In Fieldwork Connections, enter the project's HTTPS URL, its **publishable** key, and sign in with that account on each device. Never use a secret or service-role key in the extension.
-4. Push the original device. On another device, pull the cloud version. Export a local backup before replacing a workspace. Pulling pauses the agent and turns automatic submission off.
+4. Push the original device. On another device, pull the cloud version. Export a local backup before replacing a workspace. Pulling pauses the agent and turns automatic submission and scheduled discovery off.
 5. To use cloud login to authenticate AI requests, configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_OWNER_ID` in the backend environment. `SUPABASE_OWNER_ID` is your dad's Auth user UUID. Alternatively use the private backend pairing token.
 
 All data tables use row-level security. Cloud submission reservations prevent two signed-in devices from submitting the same canonical job URL, and enforce a shared daily limit. If cloud settings exist but authentication is unavailable, submission fails closed. Local-only installations enforce limits and duplicate checks within that browser; they do not coordinate with another unsynced installation.
@@ -77,7 +93,7 @@ An ambiguous submission remains reserved indefinitely until reconciled. The app 
 
 - Responsive full dashboard and Chrome side panel; empty personal setup and optional fictional demo.
 - Profile/preferences, achievements, exact reusable answers, source resumes, DOCX export and backup/restore.
-- Manual job entry, metadata capture, deduplication and keyword-filtered public company-board imports.
+- Manual job entry, metadata capture, deduplication, recurring discovery inbox, 10/15-minute Chrome alarms, public feeds/company boards, optional indexed web search and live refresh.
 - Authenticated Fireworks structured-output calls, evidence-reference validation, tailored source-based resumes and reviewable cover letters.
 - Standard HTML text/select fields, exact known answers, supported file uploads, final-submit checks and confirmation detection.
 - One-at-a-time queue, pause, daily attempts, worker-interruption checkpoints and saved application receipts.
@@ -88,7 +104,7 @@ An ambiguous submission remains reserved indefinitely until reconciled. The app 
 
 - This is **v0.1**, not universal job-site support. Workday/custom React widgets, cross-origin embedded forms, multi-step forms and additional portals need dedicated adapters and live validation.
 - LinkedIn website automation is blocked in the browser executor. Paste a listing manually or use its employer application URL. No CAPTCHA bypass or credential harvesting.
-- Search imports currently require a Greenhouse or Lever company-board identifier. Broad multi-source job search, saved searches and scheduled discovery are later work.
+- Discovery coverage is bounded by the selected public feed, employer boards and optional search index. It does not crawl arbitrary authenticated sites or guarantee every vacancy. Broader indexed search requires a separate Brave Search API key.
 - A valid saved profile is required to submit. Missing salary, eligibility, demographic or consent answers are not guessed. Filtering uses your chosen role/location text; it is not a complete legal-eligibility engine.
 - Resume checks cover extracted text structure and saved-skill coverage, not an employer's ATS score or an interview guarantee. Scanned PDFs require manual text entry.
 - Queue execution requires desktop Chrome to remain open. No cloud browser or computer-off execution is provisioned. Sync data is available across devices after push/pull; extension automation does not run in mobile Chrome.
@@ -107,6 +123,8 @@ Tests cover API auth/origin boundaries, missing credentials, real DOCX extractio
 
 See **VERIFICATION.md** for the recorded browser checks.
 
+Discovery tests also cover source failures, malformed records, bounded search requests, preview handling, persisted deduplication, concurrent refreshes, backend outages, schedule restoration and backup compatibility.
+
 ## Structure
 
 | Path | Responsibility |
@@ -115,7 +133,8 @@ See **VERIFICATION.md** for the recorded browser checks.
 | `src/background.ts`, `form.ts` | Browser orchestration and page actions |
 | `src/model.ts`, `policy.ts`, `commands.ts` | Validated state and application rules |
 | `src/cloud.ts`, `storage.ts` | Local persistence and cloud sync |
-| `server/` | Authenticated Fireworks, extraction and public board APIs |
+| `src/DiscoveryPanel.tsx`, `discovery*.ts` | Discovery inbox, saved search, refresh coordinator and Chrome alarm lifecycle |
+| `server/` | Authenticated Fireworks, extraction, public feeds/boards and optional web search |
 | `agent/` | Eve agent, tools and optional HTTP runtime |
 | `supabase/setup.sql` | Owner-scoped cloud schema and atomic reservations |
 | `public/demo/` | Local-only application fixture |
@@ -126,4 +145,4 @@ For a remote backend, serve over HTTPS, set production `ALLOWED_ORIGINS` to the 
 
 ## Implementation references
 
-[Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions), [Fireworks structured outputs](https://docs.fireworks.ai/structured-responses/structured-response-formatting), [Chrome service workers](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle), [Supabase Auth](https://supabase.com/docs/reference/javascript/auth-signinwithpassword), [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html), [Lever Postings API](https://github.com/lever/postings-api), [LinkedIn automation policy](https://www.linkedin.com/help/linkedin/answer/a1341543).
+[Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions), [Fireworks structured outputs](https://docs.fireworks.ai/structured-responses/structured-response-formatting), [Chrome service workers](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle), [Supabase Auth](https://supabase.com/docs/reference/javascript/auth-signinwithpassword), [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html), [Lever Postings API](https://github.com/lever/postings-api), [LinkedIn automation policy](https://www.linkedin.com/help/linkedin/answer/a1341387/prohibition-of-scraping-software), [Arbeitnow API](https://www.arbeitnow.com/blog/job-board-api), [Brave Web Search API](https://api-dashboard.search.brave.com/api-reference/web/search/get), [Chrome alarms](https://developer.chrome.com/docs/extensions/reference/api/alarms).

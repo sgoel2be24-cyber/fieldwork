@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { discoveryConfigSchema, sourceReportSchema } from './discovery-model';
 
 export const factSchema = z.object({ id: z.string(), text: z.string().min(1).max(3000) });
 export const profileSchema = z.object({
@@ -69,6 +70,31 @@ export const jobSchema = z.object({
   planId: z.string().optional(),
 });
 export type Job = z.infer<typeof jobSchema>;
+export const candidateSchema = z.object({
+  job: jobSchema,
+  previewOnly: z.boolean(),
+  firstSeenAt: z.string(),
+  lastSeenAt: z.string(),
+});
+export type Candidate = z.infer<typeof candidateSchema>;
+export const refreshResultSchema = z.object({
+  candidates: z.array(candidateSchema).max(100),
+  reports: z.array(sourceReportSchema),
+  checkedAt: z.string(),
+});
+export type RefreshResult = z.infer<typeof refreshResultSchema>;
+export const discoveryStateSchema = z.object({
+  config: discoveryConfigSchema.prefault({}),
+  inbox: z.array(candidateSchema).max(100).default([]),
+  seen: z.array(z.string().max(2000)).max(3000).default([]),
+  lastAttemptAt: z.string().default(''),
+  lastFinishedAt: z.string().default(''),
+  runningUntil: z.number().default(0),
+  lastAdded: z.number().default(0),
+  error: z.string().default(''),
+  reports: z.array(sourceReportSchema).default([]),
+});
+
 export const citedTextSchema = z.object({
   text: z.string().min(1).max(3000),
   evidence: z.array(z.object({ sourceId: z.string(), quote: z.string().min(1).max(3000) })).min(1),
@@ -132,6 +158,7 @@ export const stateSchema = z.object({
     defaultResumeId: z.string(),
     demoMode: z.boolean(),
   }),
+  discovery: discoveryStateSchema.prefault({}),
   updatedAt: z.string(),
 });
 export type AppState = z.infer<typeof stateSchema>;
@@ -151,6 +178,7 @@ export const initialState = (): AppState => ({
     defaultResumeId: '',
     demoMode: false,
   },
+  discovery: discoveryStateSchema.parse({}),
   updatedAt: new Date().toISOString(),
 });
 export interface Connection {

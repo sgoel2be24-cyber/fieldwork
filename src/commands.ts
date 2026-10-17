@@ -18,6 +18,8 @@ import { getConnection, getState, mutate, writeLocal } from './storage';
 import { api } from './api';
 import { demoState } from './demo';
 import { assertBackendUrl } from './policy';
+import { discoveryConfigSchema } from './discovery-model';
+import { refreshDiscovery } from './discovery';
 export interface Command {
   type: string;
   payload?: unknown;
@@ -53,6 +55,17 @@ export async function prepareJob(id: string) {
 export async function handleCommand(command: Command) {
   const p = command.payload;
   switch (command.type) {
+    case 'DISCOVERY_REFRESH':
+      return refreshDiscovery(true);
+    case 'DISCOVERY_CONFIG':
+      return mutate((s) => {
+        s.discovery.config = discoveryConfigSchema.parse(p);
+      });
+    case 'DISCOVERY_DISMISS':
+      return mutate((s) => {
+        const id = z.string().parse(p);
+        s.discovery.inbox = s.discovery.inbox.filter((c) => c.job.id !== id);
+      });
     case 'PROFILE':
       return mutate((s) => {
         s.profile = profileSchema.parse(p);
@@ -81,12 +94,19 @@ export async function handleCommand(command: Command) {
     case 'ADD_JOBS':
       return mutate((s) => {
         const jobs = z.array(jobSchema).parse(p);
+        if (jobs.some((j) => j.source.includes('preview') && j.description.trim().length < 80))
+          throw new Error(
+            'Open the original listing and provide the full job description before saving a search preview.',
+          );
         let added = 0;
         for (const job of jobs)
           if (!s.jobs.some((j) => jobKey(j) === jobKey(job))) {
             s.jobs.unshift(job);
             added++;
           }
+        s.discovery.inbox = s.discovery.inbox.filter(
+          (c) => !s.jobs.some((j) => jobKey(j) === jobKey(c.job)),
+        );
         event(s, `${added} job${added === 1 ? '' : 's'} saved; duplicates skipped.`, 'success');
       });
     case 'JOB_STATUS':
@@ -154,6 +174,8 @@ export async function handleCommand(command: Command) {
     case 'IMPORT':
       return mutate((s) => {
         const next = stateSchema.parse(p);
+        next.discovery.config.enabled = false;
+        next.discovery.runningUntil = 0;
         next.settings.autoSubmit = false;
         next.settings.paused = true;
         next.settings.queueEnabled = false;

@@ -37,11 +37,13 @@ import { assessJob } from './policy';
 import { checkResume } from './quality';
 import { Profile } from './Profile';
 import { Connections } from './Connections';
+import { Discovery } from './DiscoveryPanel';
 import { Modal, Field, Empty, type Run } from './ui';
 
-type View = 'overview' | 'jobs' | 'resumes' | 'profile' | 'activity' | 'connections';
+type View = 'discovery' | 'overview' | 'jobs' | 'resumes' | 'profile' | 'activity' | 'connections';
 const nav = [
   ['overview', 'Overview', LayoutDashboard],
+  ['discovery', 'Discover jobs', Search],
   ['jobs', 'Opportunities', BriefcaseBusiness],
   ['resumes', 'Resume library', FileText],
   ['profile', 'Profile & preferences', UserRound],
@@ -480,6 +482,30 @@ export function App() {
               </div>
             </>
           ) : null}
+          {view === 'discovery' ? (
+            <Discovery
+              state={state}
+              busy={busy}
+              run={run}
+              save={(c) => {
+                if (c.previewOnly) {
+                  setCaptured({
+                    ...c.job,
+                    source: c.job.source.includes('preview')
+                      ? c.job.source
+                      : `${c.job.source} · preview`,
+                    description: '',
+                    note: 'Search preview: verify the employer and paste the full job description.',
+                  });
+                  setModal('job');
+                } else
+                  void run(
+                    () => dispatch({ type: 'ADD_JOBS', payload: [c.job] }),
+                    'Opportunity saved.',
+                  );
+              }}
+            />
+          ) : null}
           {view === 'jobs' ? (
             <>
               <div className="page-heading">
@@ -489,6 +515,9 @@ export function App() {
                   <p>Save, prepare, and track the roles that matter to you.</p>
                 </div>
                 <div className="button-row">
+                  <button className="button" onClick={() => setView('discovery')}>
+                    <Search size={16} /> Discover jobs
+                  </button>
                   <button className="button" onClick={() => setModal('discover')}>
                     <Globe size={16} /> Company boards
                   </button>
@@ -551,7 +580,7 @@ export function App() {
               </div>
               <p className="fine-print">
                 Company imports currently support Greenhouse and Lever. Other listings can be saved
-                manually. LinkedIn listings use manual import or the employer’s application URL.
+                manually. Discover jobs can refresh saved sources and optional indexed web search.
               </p>
             </>
           ) : null}
@@ -734,7 +763,11 @@ export function App() {
             save={async (fields) => {
               if (
                 await run(
-                  () => dispatch({ type: 'ADD_JOBS', payload: [makeJob(fields)] }),
+                  () =>
+                    dispatch({
+                      type: 'ADD_JOBS',
+                      payload: [makeJob({ ...fields, source: captured.source || 'Manual' })],
+                    }),
                   'Opportunity saved.',
                 )
               )
@@ -905,6 +938,13 @@ function JobForm({
         Paste the employer’s application URL and the job description. You can save listings from any
         source.
       </p>
+      {initial.source?.includes('preview') ? (
+        <p className="callout">
+          Open the original posting, verify its employer and availability, and paste the full job
+          description (at least 80 characters). Use the employer application URL to run an
+          application from a LinkedIn result.
+        </p>
+      ) : null}
       <div className="form-grid">
         {(['title', 'company', 'location', 'url'] as const).map((k) => (
           <Field
@@ -930,6 +970,8 @@ function JobForm({
       <Field label="Job description">
         <textarea
           className="large-textarea"
+          required={initial.source?.includes('preview')}
+          minLength={initial.source?.includes('preview') ? 80 : undefined}
           value={j.description}
           maxLength={50000}
           onChange={(e) => setJ({ ...j, description: e.target.value })}

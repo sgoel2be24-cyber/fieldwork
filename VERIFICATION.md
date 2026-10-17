@@ -4,7 +4,7 @@ The verified story is: configure an applicant → save a job and source resume �
 
 ## Automated checks
 
-`pnpm check` passed: TypeScript, **22 tests in 3 files**, and the production Chrome-extension build. The final build has no chunk-size warnings. Packages are pinned and `pnpm-lock.yaml` is included.
+`pnpm check` passed: TypeScript, **37 tests in 5 files**, and the production Chrome-extension build. The final build has no chunk-size warnings. Packages are pinned and `pnpm-lock.yaml` is included.
 
 | Boundary | Evidence |
 |---|---|
@@ -50,3 +50,14 @@ The local browser test is evidence for the implemented standard-form flow. It is
 - The import has automatic submission off, queue disabled, and agent paused. No real application was submitted.
 - Automatic import into the open preview was blocked by browser security policy. No alternate browser or indirect browser-control workaround was attempted. The user can restore the prepared JSON through the application's normal import control.
 - Hosted Supabase, a real employer form, and the applicant's final preferences remain unverified/unset.
+
+## Recurring discovery — 17 October 2026
+
+- Added Discover jobs, a persisted search/inbox, a manual live refresh, and configurable 10/15-minute schedules. Automatic discovery starts disabled. Favorites, application receipts and submission policy remain separate.
+- Authenticated source adapter proof: a live Arbeitnow request returned 100 normalized postings; five sampled records contained title, employer, source URL and nonempty description. This verifies the public feed adapter, not every source or an employer's current vacancy availability.
+- Automated coverage includes fixed source URLs, role/location filters, malformed links, duplicate tracking URLs, partial source failures, missing search credentials, bounded indexed search with LinkedIn previews, shortened descriptions, old-backup defaults, recent discovery history, 10/15-minute due times, active-run leases, demo gating, and Chrome alarm restoration/reconfiguration.
+- Refresh coordinator tests exercise command → authenticated API → source fixture → persistent inbox, including overlapping clicks, later duplicate refreshes, saving favorites, backend outage recovery and disabled schedules after backup restore.
+- Broad web search has not been exercised with a live Brave credential. It reports “Needs connection” when enabled without one. No LinkedIn page is scraped, and no real application was sent.
+- No new visual/browser inspection was performed for this change: the previous browser security restriction remains. The earlier screenshots and packaged-browser checks above describe the original application flow, not the new discovery UI. The new UI and background worker are typechecked and built; Chrome schedule behavior is verified with controlled alarm API doubles rather than waiting for a live 15-minute alarm.
+
+- Live running-backend check: refresh command → authenticated HTTP endpoint → live Arbeitnow feed → isolated in-memory inbox produced 100 candidates, released its running lease, preserved zero favorites/receipts, and reported the missing Brave credential separately. The applicant's browser workspace was not modified. Public count/status evidence is saved in `work/discovery-live-check.json` outside the source repository.

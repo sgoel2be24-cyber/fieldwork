@@ -69,6 +69,8 @@ export async function pullCloud() {
   if (error) throw error;
   if (!data) throw new Error('No cloud backup yet. Push this device first.');
   const incoming: AppState = stateSchema.parse(data.state);
+  incoming.discovery.config.enabled = false;
+  incoming.discovery.runningUntil = 0;
   incoming.settings.autoSubmit = false;
   incoming.settings.paused = true;
   incoming.settings.queueEnabled = false;
