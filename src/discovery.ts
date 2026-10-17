@@ -3,6 +3,7 @@ import { event, jobKey, refreshResultSchema, type AppState, type RefreshResult }
 import { discoveryConfigSchema, type DiscoveryConfig } from './discovery-model';
 import { getState, mutate } from './storage';
 import { discoveryQueryKey } from './discovery-filter';
+import { discoveryFailure, discoveryStatus } from './discovery-status';
 
 export function effectiveConfig(s: AppState): DiscoveryConfig {
   return {
@@ -61,12 +62,10 @@ export function mergeDiscovery(s: AppState, result: RefreshResult) {
   s.discovery.lastAdded = added;
   s.discovery.lastFinishedAt = new Date().toISOString();
   s.discovery.lastSearchKey = discoveryQueryKey(effectiveConfig(s));
-  s.discovery.error = result.reports.every((r) => r.status !== 'ok')
-    ? 'No sources completed. Check the source messages and backend connection.'
-    : '';
+  s.discovery.error = discoveryFailure(result.reports);
   event(
     s,
-    `Discovery checked ${result.reports.length} sources; ${added} new opportunities.${result.reports.some((r) => r.status !== 'ok') ? ' Some sources need attention.' : ''}`,
+    `Discovery checked ${result.reports.length} sources; ${added} new opportunities.${discoveryStatus(result.reports) === 'partial' ? ' Some sources need attention.' : ''}`,
     s.discovery.error ? 'attention' : 'info',
   );
 }
@@ -78,7 +77,7 @@ async function refresh(force: boolean) {
   if (!force && !discoveryDue(state)) return state;
   if (state.discovery.runningUntil > Date.now()) return state;
   const config = discoveryConfigSchema.parse(effectiveConfig(state));
-  if (!config.arbeitnow && !config.webSearch && !config.boards.length)
+  if (!config.employerNetwork && !config.arbeitnow && !config.webSearch && !config.boards.length)
     throw new Error('Select a source before refreshing.');
   const started = Date.now();
   await mutate((s) => {

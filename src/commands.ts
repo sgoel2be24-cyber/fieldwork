@@ -19,7 +19,8 @@ import { api } from './api';
 import { demoState } from './demo';
 import { assertBackendUrl } from './policy';
 import { discoveryConfigSchema } from './discovery-model';
-import { refreshDiscovery } from './discovery';
+import { refreshDiscovery, effectiveConfig } from './discovery';
+import { matchesDiscoveryJob } from './discovery-filter';
 export interface Command {
   type: string;
   payload?: unknown;
@@ -55,6 +56,30 @@ export async function prepareJob(id: string) {
 export async function handleCommand(command: Command) {
   const p = command.payload;
   switch (command.type) {
+    case 'DISCOVERY_SAVE': {
+      const state = await getState();
+      const candidate = state.discovery.inbox.find((c) => c.job.id === z.string().parse(p));
+      if (!candidate || candidate.job.source !== 'smartrecruiters')
+        throw new Error('Employer posting not found. Refresh the search first.');
+      const url = new URL(candidate.job.url);
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (
+        url.protocol !== 'https:' ||
+        url.hostname !== 'jobs.smartrecruiters.com' ||
+        parts.length !== 2
+      )
+        throw new Error('Unsupported employer listing URL.');
+      const result = await api<{ job: Job }>('/api/discovery/detail', {
+        board: parts[0],
+        id: parts[1],
+      });
+      const job = jobSchema.parse({ ...result.job, id: candidate.job.id });
+      if (!matchesDiscoveryJob(job, effectiveConfig(await getState())))
+        throw new Error(
+          'This posting no longer matches the search. Review it on the employer board.',
+        );
+      return handleCommand({ type: 'ADD_JOBS', payload: [job] });
+    }
     case 'DISCOVERY_REFRESH':
       return refreshDiscovery(true);
     case 'DISCOVERY_CONFIG':

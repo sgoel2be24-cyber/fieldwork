@@ -9,7 +9,7 @@ import { effectiveConfig, mergeDiscovery } from '../src/discovery';
 import { makeJob } from '../src/commands';
 import { initialState, type Candidate, type RefreshResult } from '../src/model';
 import { refreshSources } from '../server/search';
-const config = (input = {}) => discoveryConfigSchema.parse(input);
+const config = (input = {}) => discoveryConfigSchema.parse({ employerNetwork: false, ...input });
 const candidate = (location: string, source = 'Arbeitnow'): Candidate => ({
   job: makeJob({
     title: 'Operations Manager',
@@ -118,7 +118,7 @@ describe('discovery location regression', () => {
         })),
       }),
     );
-    const r = await refreshSources(config({ locations: ['India'] }), { fetcher });
+    const r = await refreshSources(config({ locations: ['Mumbai'] }), { fetcher });
     expect(r.candidates.map((c) => c.job.location)).toEqual(['Mumbai, India']);
     expect(r.reports[0]).toMatchObject({ fetched: 4, matched: 1, skipped: 3 });
   });

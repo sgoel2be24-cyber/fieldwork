@@ -17,6 +17,7 @@ afterEach(() => vi.unstubAllGlobals());
 const setup = async () => {
   const s = initialState();
   s.discovery.config.enabled = true;
+  s.discovery.config.employerNetwork = false;
   s.profile.targetRoles = ['Operations'];
   await writeLocal('state', s);
   await handleCommand({

@@ -6,6 +6,8 @@ import { dispatch } from './dispatch';
 import { effectiveConfig } from './discovery';
 import { discoveryQueryKey, matchingDiscoveryCandidates } from './discovery-filter';
 import { inExtension } from './storage';
+import { europeFeedUnsupported } from './geography';
+import { discoveryStatus } from './discovery-status';
 import { Empty, Field, type Run } from './ui';
 
 const time = (s: string) => (s ? new Date(s).toLocaleString() : 'Not checked yet');
@@ -52,9 +54,12 @@ export function Discovery({
     roles: lines(roles),
     locations: lines(locations),
     boards: lines(boards).map((line) => {
-      const match = /^(greenhouse|lever)\/([a-zA-Z0-9_-]{1,80})$/.exec(line);
-      if (!match) throw new Error('Use greenhouse/company or lever/company, one per line.');
-      return { provider: match[1] as 'greenhouse' | 'lever', board: match[2] };
+      const match = /^(greenhouse|lever|smartrecruiters)\/([a-zA-Z0-9_-]{1,80})$/.exec(line);
+      if (!match)
+        throw new Error(
+          'Use greenhouse/company, lever/company or smartrecruiters/company, one per line.',
+        );
+      return { provider: match[1] as 'greenhouse' | 'lever' | 'smartrecruiters', board: match[2] };
     }),
   });
   const persist = () => dispatch({ type: 'DISCOVERY_CONFIG', payload: config() });
@@ -80,6 +85,17 @@ export function Discovery({
   const cached = state.discovery.inbox.filter((c) => !savedKeys.has(jobKey(c.job)));
   const unsaved = matchingDiscoveryCandidates(cached, effective);
   const hidden = cached.length - unsaved.length;
+  const status = reportsCurrent ? discoveryStatus(state.discovery.reports) : 'not_checked';
+  const emptyTitle =
+    status === 'unavailable'
+      ? 'Search unavailable — no source completed.'
+      : status === 'unsupported'
+        ? 'No selected source covers this location.'
+        : status === 'partial'
+          ? 'Search incomplete — some sources could not be checked.'
+          : status === 'not_checked'
+            ? 'Refresh to check the selected sources.'
+            : 'No matches in the sources checked.';
   const linkedin = new URL('https://www.linkedin.com/jobs/search/');
   linkedin.searchParams.set('keywords', effective.roles.join(' OR '));
   if (effective.locations.length) linkedin.searchParams.set('location', effective.locations[0]);
@@ -97,8 +113,9 @@ export function Discovery({
           onClick={() =>
             void run(async () => {
               await persist();
-              await dispatch({ type: 'DISCOVERY_REFRESH' });
-            }, 'Refresh finished. Check the source results below.')
+              const refreshed = await dispatch<AppState>({ type: 'DISCOVERY_REFRESH' });
+              if (refreshed.discovery.error) throw new Error(refreshed.discovery.error);
+            }, 'Job refresh completed. Check source coverage below.')
           }
         >
           <RefreshCw size={16} className={active ? 'spin' : ''} />{' '}
@@ -169,11 +186,31 @@ export function Discovery({
           <label className="discovery-option">
             <input
               type="checkbox"
+              checked={settings.employerNetwork}
+              onChange={(e) => setSettings({ ...settings, employerNetwork: e.target.checked })}
+            />
+            Employer network · Freshworks + Bosch Group · public worldwide boards, including India
+          </label>
+          <p className="fine-print">
+            These two named starter employers require no additional API key. Country and city
+            filters run on their public posting APIs. Each employer scan is limited to 3 pages of up
+            to 100 postings, and the inbox holds 100 finds across all sources. Add other employer
+            boards below to expand coverage.
+          </p>
+          <label className="discovery-option">
+            <input
+              type="checkbox"
               checked={settings.arbeitnow}
               onChange={(e) => setSettings({ ...settings, arbeitnow: e.target.checked })}
             />{' '}
             Arbeitnow public feed · Europe · latest 100 postings
           </label>
+          {settings.arbeitnow && europeFeedUnsupported(effective.locations) ? (
+            <p className="callout">
+              Arbeitnow does not cover the selected country. Enable Employer network or add an
+              employer board to search this location.
+            </p>
+          ) : null}
           <label className="discovery-option">
             <input
               type="checkbox"
@@ -190,7 +227,7 @@ export function Discovery({
           </p>
           <Field
             label="Company boards to watch"
-            hint="Up to 6, one per line: greenhouse/company or lever/company. Use the company slug from its careers URL."
+            hint="Up to 6, one per line: greenhouse/company, lever/company or smartrecruiters/company. Use the company slug from its careers URL."
           >
             <textarea
               rows={3}
@@ -228,6 +265,12 @@ export function Discovery({
             </span>
           ) : null}
         </div>
+        {reportsCurrent && status === 'partial' ? (
+          <p className="callout">
+            Coverage is incomplete: some sources were unavailable or reached a page limit. Check
+            each source below.
+          </p>
+        ) : null}
         {state.discovery.error ? (
           <p role="alert" className="callout">
             {state.discovery.error}
@@ -239,12 +282,20 @@ export function Discovery({
               <div key={r.source} className="source-result">
                 <strong>{r.source}</strong>
                 <span className={`pill ${r.status === 'ok' ? 'green' : 'neutral'}`}>
-                  {r.status === 'ok'
-                    ? `${r.fetched} fetched · ${r.matched} matched · ${r.skipped} skipped`
+                  {r.status === 'ok' || r.status === 'partial'
+                    ? `${r.status === 'partial' ? 'Partial · ' : ''}${r.fetched} fetched · ${r.matched} matched · ${r.skipped} skipped`
                     : r.status === 'unconfigured'
                       ? 'Needs connection'
-                      : 'Unavailable'}
+                      : r.status === 'unsupported'
+                        ? 'Outside coverage'
+                        : 'Unavailable'}
                 </span>
+                {r.pages !== undefined ? (
+                  <p className="fine-print">
+                    Provider reports {r.totalAvailable} postings for this query · {r.pages} pages
+                    checked
+                  </p>
+                ) : null}
                 <p className="fine-print">{r.message}</p>
               </div>
             ))}
@@ -300,14 +351,18 @@ export function Discovery({
                     'Check employer and location on the listing'}
                 </p>
                 <p className="discovery-excerpt">
-                  {c.job.description.slice(0, 250)}
+                  {c.job.description.slice(0, 250) ||
+                    (c.job.source === 'smartrecruiters'
+                      ? 'Full job description loads when this employer posting is saved.'
+                      : 'Open the listing for details.')}
                   {c.job.description.length > 250 ? '…' : ''}
                 </p>
                 <small>First found {time(c.firstSeenAt)}</small>
                 {c.previewOnly ? (
                   <p className="fine-print">
-                    Preview or shortened description · open the listing and provide the full job
-                    description before saving.
+                    {c.job.source === 'smartrecruiters'
+                      ? 'Employer listing · full description loads when saved.'
+                      : 'Preview or shortened description · open the listing and provide the full job description before saving.'}
                   </p>
                 ) : null}
                 <div className="button-row">
@@ -315,24 +370,20 @@ export function Discovery({
                     <ExternalLink size={15} /> Open listing
                   </a>
                   <button className="button primary" onClick={() => save(c)}>
-                    <Save size={15} /> {c.previewOnly ? 'Review & save' : 'Save opportunity'}
+                    <Save size={15} />{' '}
+                    {c.previewOnly && c.job.source !== 'smartrecruiters'
+                      ? 'Review & save'
+                      : 'Save opportunity'}
                   </button>
                 </div>
               </article>
             ))}
           </div>
         ) : (
-          <Empty
-            title={
-              effective.locations.length
-                ? `No matching opportunities for ${effective.locations.join(' or ')}.`
-                : 'No opportunities match this search.'
-            }
-          >
-            Choose roles, locations, and sources above, then refresh. Arbeitnow mainly covers
-            Europe; no matching location may be available. Check each source result for connection
-            errors. Favorites and dismissed jobs will not reappear during the recent discovery
-            history.
+          <Empty title={emptyTitle}>
+            {status === 'unavailable' || status === 'unsupported'
+              ? 'Check source coverage and connection messages above. The app has not established that there are no jobs in your chosen location.'
+              : 'Results cover only the selected employer boards and feeds, within their page limits. Try another role or add more employer boards. This is not a count of all jobs in the country.'}
           </Empty>
         )}
       </section>

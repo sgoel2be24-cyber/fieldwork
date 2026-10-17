@@ -4,7 +4,7 @@ The verified story is: configure an applicant → save a job and source resume �
 
 ## Automated checks
 
-`pnpm check` passed: TypeScript, **44 tests in 6 files**, and the production Chrome-extension build. The final build has no chunk-size warnings. Packages are pinned and `pnpm-lock.yaml` is included.
+`pnpm check` passed: TypeScript, **52 tests in 7 files**, and the production Chrome-extension build. The final build has no chunk-size warnings. Packages are pinned and `pnpm-lock.yaml` is included.
 
 | Boundary | Evidence |
 |---|---|
@@ -71,3 +71,14 @@ The local browser test is evidence for the implemented standard-form flow. It is
 - `pnpm check` passed: TypeScript, 44 tests in six files, and the production extension build. Seven new regression tests cover cached Berlin → India after a zero-result refresh, switching back without history loss, India versus Indiana/Indianapolis, unknown/remote locations, profile defaults and multiple locations, source changes, stale reports, and both feed/index adapter filtering.
 - Reloaded the installed Chrome extension with its existing storage preserved. The saved India search displayed `New finds 0`, `No matching opportunities for India`, and `100 cached finds ... are hidden`. A refresh exposed the selected web source as `Needs connection` for the missing backend Brave credential. No applicant data or favorites were deleted, and no application was sent.
 - UI evidence: `work/fieldwork-india-filter.png` outside the repository. The screenshot shows the updated India form; the inbox/status assertions above were verified from Chrome's accessibility state. Further UI capture stopped when Chrome became unavailable during user interaction.
+
+
+## India employer coverage — 17 October 2026
+
+- Root cause: the selected no-key feed covered Europe, and broad indexed search had no Brave credential. The earlier location fix hid wrong-country cache entries but did not add a source that covered India. An empty selected-source result was misleading as an India market count.
+- Added public SmartRecruiters starter boards for Freshworks and Bosch Group, enabled by default. Country and city filters run upstream before bounded pagination; structured country codes produce labels such as `Bengaluru, KA, India`. Other SmartRecruiters employer boards can be selected explicitly. No extra API key is required for these public postings.
+- Live adapter check returned 100 India candidates. Freshworks reported 34 postings and all 34 were read in one page. Bosch reported 624; three pages returned 300, with 66 retained under the shared 100-candidate response cap. The Bosch scan is explicitly partial. These counts describe two employers at check time, not all India vacancies. Public evidence is in `work/india-employer-discovery.json` outside the repository.
+- Live full-detail retrieval for a Freshworks posting returned the company, job-description and qualifications sections. Listing summaries stay previews until Save retrieves the full description through the authenticated, fixed-host backend endpoint. Controlled integration coverage verifies endpoint → provider detail → saved favorite without sending an application.
+- Chrome: reloaded the installed extension, preserved the saved India search and pairing, and clicked Refresh now. Its source reports showed 100 new finds, Freshworks 34 matched, Bosch 66 matched with a three-page limit, and Arbeitnow Outside coverage. Browser scrolling was unavailable during the final card inspection, so individual job-card rendering was not visually confirmed in this check.
+- `pnpm check` passed: TypeScript, 52 tests in seven files and the production extension build. New checks cover country metadata, bounded pagination, later-page failures, unsupported coverage without requests, no-key defaults, full-detail favorite saving, constrained URLs/authentication and distinct empty/error UI states.
+- Broad indexed search still needs a separate Brave key. This change does not scrape authenticated LinkedIn pages or provide universal site coverage. No real application was sent.

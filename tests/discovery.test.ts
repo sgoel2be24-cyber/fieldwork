@@ -6,7 +6,7 @@ import { initialState, stateSchema, type RefreshResult } from '../src/model';
 import { makeJob } from '../src/commands';
 import { reconcileDiscoveryAlarm } from '../src/discovery-schedule';
 import { handleApi } from '../server/api';
-const cfg = (x = {}) => discoveryConfigSchema.parse(x);
+const cfg = (x = {}) => discoveryConfigSchema.parse({ employerNetwork: false, ...x });
 const row = (title = 'Operations Manager', url = 'https://example.com/jobs/123') => ({
   title,
   company_name: 'Example',

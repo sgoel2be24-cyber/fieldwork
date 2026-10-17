@@ -5,6 +5,7 @@ import { jobSchema, profileSchema, resumeSchema } from '../src/model';
 import { prepareAnswers, prepareApplication, ServiceError, type ProviderConfig } from './fireworks';
 import { discoverJobs, discoverySchema } from './discovery';
 import { refreshSources, searchSchema } from './search';
+import { employerPostingDetail, postingDetailSchema } from './smartrecruiters';
 export interface ApiConfig extends ProviderConfig {
   braveKey?: string;
   appToken?: string;
@@ -119,6 +120,10 @@ export async function handleApi(request: Request, config = configFromEnv()): Pro
         .parse(body);
       return respond({ answers: await prepareAnswers(fields, profile, resume, job, config) });
     }
+    if (path === '/api/discovery/detail')
+      return respond({
+        job: await employerPostingDetail(postingDetailSchema.parse(body), config.fetcher),
+      });
     if (path === '/api/discovery/refresh')
       return respond(
         await refreshSources(searchSchema.parse(body), {

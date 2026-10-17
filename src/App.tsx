@@ -488,7 +488,12 @@ export function App() {
               busy={busy}
               run={run}
               save={(c) => {
-                if (c.previewOnly) {
+                if (c.job.source === 'smartrecruiters') {
+                  void run(
+                    () => dispatch({ type: 'DISCOVERY_SAVE', payload: c.job.id }),
+                    'Full employer posting saved.',
+                  );
+                } else if (c.previewOnly) {
                   setCaptured({
                     ...c.job,
                     source: c.job.source.includes('preview')

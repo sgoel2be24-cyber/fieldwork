@@ -4,6 +4,8 @@ import { jobKey, jobSchema, uid, type Candidate, type Job, type RefreshResult } 
 import { discoverJobs } from './discovery';
 import { ServiceError } from './fireworks';
 import { matchesDiscoveryJob } from '../src/discovery-filter';
+import { europeFeedUnsupported } from '../src/geography';
+import { employerPostings, starterEmployers, type EmployerBatch } from './smartrecruiters';
 
 export const searchSchema = discoveryConfigSchema;
 interface SearchConfig {
@@ -118,19 +120,58 @@ export async function refreshSources(
   config: SearchConfig = {},
 ): Promise<RefreshResult> {
   const checkedAt = new Date().toISOString();
-  const tasks: { name: string; preview: boolean; run: () => Promise<(Job | null)[]> }[] = [];
+  type Task = {
+    name: string;
+    preview: boolean;
+    batch?: EmployerBatch;
+    run: () => Promise<(Job | null)[]>;
+  };
+  const tasks: Task[] = [];
   if (input.arbeitnow)
     tasks.push({
       name: 'Arbeitnow · Europe · latest 100',
       preview: false,
-      run: () => arbeitnow(input, config),
+      run: () => {
+        if (europeFeedUnsupported(input.locations))
+          throw new ServiceError(
+            'Arbeitnow is a Europe-focused feed and does not cover the selected country. Enable Employer network or add a matching employer board.',
+            422,
+          );
+        return arbeitnow(input, config);
+      },
     });
-  for (const board of input.boards)
-    tasks.push({
-      name: `${board.provider}/${board.board} · first 100 postings`,
-      preview: false,
-      run: () => discoverJobs({ ...board, keyword: '' }, config.fetcher),
-    });
+  const boards = [
+    ...new Map(
+      [
+        ...(input.employerNetwork
+          ? starterEmployers.map((board) => ({ provider: 'smartrecruiters' as const, board }))
+          : []),
+        ...input.boards,
+      ].map((b) => [`${b.provider}/${b.board.toLowerCase()}`, b]),
+    ).values(),
+  ];
+  for (const board of boards) {
+    if (board.provider === 'smartrecruiters') {
+      const task: Task = {
+        name: `SmartRecruiters/${board.board} · public employer postings`,
+        preview: true,
+        run: async () => {
+          task.batch = await employerPostings(board.board, input, config.fetcher);
+          return task.batch.jobs;
+        },
+      };
+      tasks.push(task);
+    } else
+      tasks.push({
+        name: `${board.provider}/${board.board} · first 100 postings`,
+        preview: false,
+        run: () =>
+          discoverJobs(
+            { ...board, provider: board.provider as 'greenhouse' | 'lever', keyword: '' },
+            config.fetcher,
+          ),
+      });
+  }
   if (input.webSearch)
     tasks.push({
       name: 'Web search · indexed pages · first 20',
@@ -142,16 +183,18 @@ export async function refreshSources(
     reports: RefreshResult['reports'] = [],
     seen = new Set<string>();
   // A bounded batch runs concurrently, so one slow provider cannot block the others.
-  const outcomes = await Promise.allSettled(tasks.map((t) => t.run()));
+  const outcomes = await Promise.allSettled(tasks.map(async (t) => t.run()));
   outcomes.forEach((result, i) => {
     const task = tasks[i];
     if (result.status === 'rejected') {
       reports.push({
         source: task.name,
         status:
-          result.reason instanceof ServiceError && result.reason.status === 503
-            ? 'unconfigured'
-            : 'error',
+          result.reason instanceof ServiceError && result.reason.status === 422
+            ? 'unsupported'
+            : result.reason instanceof ServiceError && result.reason.status === 503
+              ? 'unconfigured'
+              : 'error',
         fetched: 0,
         matched: 0,
         skipped: 0,
@@ -163,7 +206,7 @@ export async function refreshSources(
       return;
     }
     let matched = 0,
-      skipped = 0,
+      skipped = Math.max(0, (task.batch?.fetched || result.value.length) - result.value.length),
       missingLocation = 0;
     for (const row of result.value) {
       const job = row && normalized(row);
@@ -190,13 +233,16 @@ export async function refreshSources(
     }
     reports.push({
       source: task.name,
-      status: 'ok',
-      fetched: result.value.length,
+      status: task.batch?.warning || task.batch?.limited ? 'partial' : 'ok',
+      fetched: task.batch?.fetched ?? result.value.length,
+      ...(task.batch ? { totalAvailable: task.batch.totalAvailable, pages: task.batch.pages } : {}),
       matched,
       skipped,
-      message: task.preview
-        ? `Indexed previews from the past week. ${missingLocation ? `${missingLocation} previews lacked a structured job location and were excluded by your location filter. ` : ''}Open and verify the full posting; publication dates and availability are unverified.`
-        : 'Checked the latest source response. Only matching records are shown; older pages are outside this refresh.',
+      message: task.batch
+        ? `Public employer board: ${task.batch.pages} page(s) checked, ${task.batch.totalAvailable} postings reported for this query. ${task.batch.limited ? 'Page/result limits mean coverage is incomplete. ' : ''}${task.batch.warning ? task.batch.warning + ' ' : ''}Role filtering uses titles in listing summaries; the full description loads when saved. This is this employer's board, not all jobs in the country.`
+        : task.preview
+          ? `Indexed previews from the past week. ${missingLocation ? `${missingLocation} previews lacked a structured job location and were excluded by your location filter. ` : ''}Open and verify the full posting; publication dates and availability are unverified.`
+          : 'Checked the latest source response. Only matching records are shown; older pages are outside this refresh.',
     });
   });
   return { candidates, reports, checkedAt };

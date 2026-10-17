@@ -1,12 +1,8 @@
 import type { DiscoveryConfig } from './discovery-model';
 import type { Candidate, Job } from './model';
+import { normalizeLocation, countryCodeForLocation, countryName } from './geography';
 
-const words = (value: string) =>
-  value
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+const words = normalizeLocation;
 export function matchesDiscoveryJob(job: Job, input: Pick<DiscoveryConfig, 'roles' | 'locations'>) {
   const haystack = `${job.title} ${job.description}`.toLowerCase();
   const location = ` ${words(job.location)} `;
@@ -14,13 +10,20 @@ export function matchesDiscoveryJob(job: Job, input: Pick<DiscoveryConfig, 'role
     (!input.roles.length || input.roles.some((r) => haystack.includes(r.toLowerCase()))) &&
     (!input.locations.length ||
       input.locations.some((l) => {
-        const needle = words(l);
+        const needle = words(countryName(countryCodeForLocation(l)) || l);
         return !!needle && location.includes(` ${needle} `);
       }))
   );
 }
 export function selectedDiscoverySource(candidate: Candidate, config: DiscoveryConfig) {
   const job = candidate.job;
+  if (job.source === 'smartrecruiters') {
+    const board = new URL(job.url).pathname.split('/')[1]?.toLowerCase();
+    return (
+      (config.employerNetwork && ['freshworks', 'boschgroup'].includes(board)) ||
+      config.boards.some((b) => b.provider === 'smartrecruiters' && b.board.toLowerCase() === board)
+    );
+  }
   if (job.source === 'Arbeitnow') return config.arbeitnow;
   if (['greenhouse', 'lever'].includes(job.source))
     return config.boards.some(
@@ -39,6 +42,7 @@ export function discoveryQueryKey(config: DiscoveryConfig) {
   return JSON.stringify({
     roles: config.roles.map(words).sort(),
     locations: config.locations.map(words).sort(),
+    employerNetwork: config.employerNetwork,
     arbeitnow: config.arbeitnow,
     webSearch: config.webSearch,
     boards: config.boards.map((b) => `${b.provider}/${b.board.toLowerCase()}`).sort(),
