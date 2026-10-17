@@ -9,6 +9,7 @@ import { inExtension } from './storage';
 import { europeFeedUnsupported } from './geography';
 import { discoveryStatus } from './discovery-status';
 import { Empty, Field, type Run } from './ui';
+import { PortalSources } from './PortalSources';
 
 const time = (s: string) => (s ? new Date(s).toLocaleString() : 'Not checked yet');
 const lines = (s: string) => [
@@ -122,6 +123,15 @@ export function Discovery({
           {active ? 'Refreshing…' : 'Refresh now'}
         </button>
       </div>
+      <PortalSources
+        config={settings}
+        roles={effective.roles}
+        locations={effective.locations}
+        update={setSettings}
+        persist={persist}
+        run={run}
+        busy={busy || active || state.settings.demoMode}
+      />
       <section className="panel form-panel">
         <div className="section-heading">
           <h2>

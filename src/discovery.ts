@@ -77,7 +77,13 @@ async function refresh(force: boolean) {
   if (!force && !discoveryDue(state)) return state;
   if (state.discovery.runningUntil > Date.now()) return state;
   const config = discoveryConfigSchema.parse(effectiveConfig(state));
-  if (!config.employerNetwork && !config.arbeitnow && !config.webSearch && !config.boards.length)
+  if (
+    !config.employerNetwork &&
+    !config.arbeitnow &&
+    !config.webSearch &&
+    !config.googleJobs &&
+    !config.boards.length
+  )
     throw new Error('Select a source before refreshing.');
   const started = Date.now();
   await mutate((s) => {

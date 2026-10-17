@@ -16,10 +16,19 @@ import { reserveCloud, completeCloud, pushCloud } from './cloud';
 import { api } from './api';
 import { refreshDiscovery } from './discovery';
 import { reconcileDiscoveryAlarm } from './discovery-schedule';
+import { collectPortalPage } from './portal-page';
+import { importPortalPage } from './portal-import';
+import { portalForUrl, portalNames } from './portals';
 
 void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
 chrome.action.onClicked.addListener((tab) => {
-  if (tab.id) void chrome.sidePanel.open({ tabId: tab.id });
+  if (tab.id) {
+    void chrome.sidePanel.open({ tabId: tab.id });
+    // A newly created tab can activate before its URL is known. Remember the explicit
+    // toolbar target so Import also works from the full extension workspace.
+    if (tab.url && /^https?:/.test(tab.url))
+      void chrome.storage.session.set({ lastWebTab: tab.id });
+  }
 });
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
@@ -329,8 +338,39 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
       await runJob(String(command.payload));
       return getState();
     }
+    if (command.type === 'CAPTURE_PORTAL') {
+      const tab = await targetTab();
+      if (!portalForUrl(tab.url || ''))
+        throw new Error(
+          'Open a LinkedIn, Naukri or Indeed job page and click the Fieldwork toolbar icon first.',
+        );
+      if ((await getState()).settings.demoMode)
+        throw new Error('Exit the fictional demo before importing real jobs.');
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id! },
+        func: collectPortalPage,
+      });
+      if (!result.result)
+        throw new Error(
+          'No job records returned. Open the job page and click the Fieldwork toolbar icon to grant access.',
+        );
+      return importPortalPage(result.result);
+    }
     if (command.type === 'CAPTURE') {
       const tab = await targetTab();
+      const portal = portalForUrl(tab.url || '');
+      if (portal) {
+        const [result] = await chrome.scripting.executeScript({
+          target: { tabId: tab.id! },
+          func: collectPortalPage,
+        });
+        const job = result.result?.rows.find((r) => r.full);
+        if (!job)
+          throw new Error(
+            'Open an individual job description, or use Import open job page in Discover jobs for result cards.',
+          );
+        return { ...job, source: `${portalNames[portal]} · browser` };
+      }
       allowedSite(tab.url || '');
       const [result] = await chrome.scripting.executeScript({
         target: { tabId: tab.id! },

@@ -200,6 +200,8 @@ export function App() {
           {nav.map(([key, label, Icon]) => (
             <button
               key={key}
+              aria-label={label}
+              title={label}
               className={`nav-item ${view === key ? 'active' : ''}`}
               aria-current={view === key ? 'page' : undefined}
               onClick={() => {
@@ -499,8 +501,8 @@ export function App() {
                     source: c.job.source.includes('preview')
                       ? c.job.source
                       : `${c.job.source} · preview`,
-                    description: '',
-                    note: 'Search preview: verify the employer and paste the full job description.',
+                    description: c.job.source.endsWith(' · Google Jobs') ? c.job.description : '',
+                    note: 'Search preview: verify the employer and review or paste the full job description.',
                   });
                   setModal('job');
                 } else

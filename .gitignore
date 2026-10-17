@@ -4,6 +4,7 @@ dist/
 !.env.example
 .eve/
 .output/
+.local/
 test-results/
 playwright-report/
 *.log

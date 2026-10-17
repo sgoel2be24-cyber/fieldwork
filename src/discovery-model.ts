@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { portalSchema } from './portals';
 
 export const sourceSchema = z.object({
   provider: z.enum(['greenhouse', 'lever', 'smartrecruiters']),
@@ -12,6 +13,8 @@ export const discoveryConfigSchema = z.object({
   employerNetwork: z.boolean().default(true),
   arbeitnow: z.boolean().default(true),
   webSearch: z.boolean().default(false),
+  googleJobs: z.boolean().default(false),
+  portals: z.array(portalSchema).max(3).default(['linkedin', 'naukri', 'indeed']),
   boards: z.array(sourceSchema).max(6).default([]),
 });
 export type DiscoveryConfig = z.infer<typeof discoveryConfigSchema>;

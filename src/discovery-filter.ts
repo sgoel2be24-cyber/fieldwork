@@ -1,6 +1,7 @@
 import type { DiscoveryConfig } from './discovery-model';
 import type { Candidate, Job } from './model';
 import { normalizeLocation, countryCodeForLocation, countryName } from './geography';
+import { portalForUrl } from './portals';
 
 const words = normalizeLocation;
 export function matchesDiscoveryJob(job: Job, input: Pick<DiscoveryConfig, 'roles' | 'locations'>) {
@@ -17,6 +18,14 @@ export function matchesDiscoveryJob(job: Job, input: Pick<DiscoveryConfig, 'role
 }
 export function selectedDiscoverySource(candidate: Candidate, config: DiscoveryConfig) {
   const job = candidate.job;
+  if (job.source.endsWith(' · Google Jobs') || job.source.includes(' · browser')) {
+    const portal = portalForUrl(job.url);
+    return (
+      !!portal &&
+      config.portals.includes(portal) &&
+      (!job.source.endsWith(' · Google Jobs') || config.googleJobs)
+    );
+  }
   if (job.source === 'smartrecruiters') {
     const board = new URL(job.url).pathname.split('/')[1]?.toLowerCase();
     return (
@@ -45,6 +54,8 @@ export function discoveryQueryKey(config: DiscoveryConfig) {
     employerNetwork: config.employerNetwork,
     arbeitnow: config.arbeitnow,
     webSearch: config.webSearch,
+    googleJobs: config.googleJobs,
+    portals: [...config.portals].sort(),
     boards: config.boards.map((b) => `${b.provider}/${b.board.toLowerCase()}`).sort(),
   });
 }

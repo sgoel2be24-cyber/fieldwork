@@ -6,10 +6,11 @@ import { ServiceError } from './fireworks';
 import { matchesDiscoveryJob } from '../src/discovery-filter';
 import { europeFeedUnsupported } from '../src/geography';
 import { employerPostings, starterEmployers, type EmployerBatch } from './smartrecruiters';
+import { googleJobPages, type JobIndexConfig } from './google-jobs';
+import { portalNames } from '../src/portals';
 
 export const searchSchema = discoveryConfigSchema;
-interface SearchConfig {
-  fetcher?: typeof fetch;
+interface SearchConfig extends JobIndexConfig {
   braveKey?: string;
 }
 const text = (raw: unknown, max: number) =>
@@ -124,9 +125,22 @@ export async function refreshSources(
     name: string;
     preview: boolean;
     batch?: EmployerBatch;
+    index?: Awaited<ReturnType<typeof googleJobPages>>;
     run: () => Promise<(Job | null)[]>;
   };
   const tasks: Task[] = [];
+  if (input.googleJobs) {
+    const task: Task = {
+      name: `Google Jobs · ${input.portals.map((p) => portalNames[p]).join(' / ')} · first 10/query`,
+      preview: true,
+      run: async () => {
+        task.index = await googleJobPages(input, config);
+        return task.index.pages.flatMap((p) => p.jobs);
+      },
+    };
+    // Keep bounded index results ahead of larger employer feeds in the shared inbox.
+    tasks.push(task);
+  }
   if (input.arbeitnow)
     tasks.push({
       name: 'Arbeitnow · Europe · latest 100',
@@ -206,7 +220,12 @@ export async function refreshSources(
       return;
     }
     let matched = 0,
-      skipped = Math.max(0, (task.batch?.fetched || result.value.length) - result.value.length),
+      skipped = Math.max(
+        0,
+        (task.index?.pages.reduce((n, p) => n + p.fetched, 0) ??
+          task.batch?.fetched ??
+          result.value.length) - result.value.length,
+      ),
       missingLocation = 0;
     for (const row of result.value) {
       const job = row && normalized(row);
@@ -233,16 +252,27 @@ export async function refreshSources(
     }
     reports.push({
       source: task.name,
-      status: task.batch?.warning || task.batch?.limited ? 'partial' : 'ok',
-      fetched: task.batch?.fetched ?? result.value.length,
+      status:
+        task.index?.warning ||
+        task.index?.pages.some((p) => p.hasMore) ||
+        task.batch?.warning ||
+        task.batch?.limited
+          ? 'partial'
+          : 'ok',
+      fetched:
+        task.index?.pages.reduce((n, p) => n + p.fetched, 0) ??
+        task.batch?.fetched ??
+        result.value.length,
       ...(task.batch ? { totalAvailable: task.batch.totalAvailable, pages: task.batch.pages } : {}),
       matched,
       skipped,
-      message: task.batch
-        ? `Public employer board: ${task.batch.pages} page(s) checked, ${task.batch.totalAvailable} postings reported for this query. ${task.batch.limited ? 'Page/result limits mean coverage is incomplete. ' : ''}${task.batch.warning ? task.batch.warning + ' ' : ''}Role filtering uses titles in listing summaries; the full description loads when saved. This is this employer's board, not all jobs in the country.`
-        : task.preview
-          ? `Indexed previews from the past week. ${missingLocation ? `${missingLocation} previews lacked a structured job location and were excluded by your location filter. ` : ''}Open and verify the full posting; publication dates and availability are unverified.`
-          : 'Checked the latest source response. Only matching records are shown; older pages are outside this refresh.',
+      message: task.index
+        ? `Google Jobs index; ${task.index.pages.length} first page(s) checked, up to 10 jobs per query/location. Only destinations on your selected boards are retained. ${missingLocation ? `${missingLocation} results had no job location. ` : ''}Country is never inferred from the search query. ${task.index.pages.map((p) => `${p.cached ? 'Cached' : 'Fetched'} ${new Date(p.fetchedAt).toISOString()}`).join('; ')}. Six-hour cache; ${task.index.pages.at(-1)?.requests}/${task.index.pages.at(-1)?.limit} backend requests reserved this UTC month. ${task.index.warning} Indexed descriptions require review; these are not direct board crawls or exhaustive results.`
+        : task.batch
+          ? `Public employer board: ${task.batch.pages} page(s) checked, ${task.batch.totalAvailable} postings reported for this query. ${task.batch.limited ? 'Page/result limits mean coverage is incomplete. ' : ''}${task.batch.warning ? task.batch.warning + ' ' : ''}Role filtering uses titles in listing summaries; the full description loads when saved. This is this employer's board, not all jobs in the country.`
+          : task.preview
+            ? `Indexed previews from the past week. ${missingLocation ? `${missingLocation} previews lacked a structured job location and were excluded by your location filter. ` : ''}Open and verify the full posting; publication dates and availability are unverified.`
+            : 'Checked the latest source response. Only matching records are shown; older pages are outside this refresh.',
     });
   });
   return { candidates, reports, checkedAt };

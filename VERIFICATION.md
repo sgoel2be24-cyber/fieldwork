@@ -4,7 +4,7 @@ The verified story is: configure an applicant → save a job and source resume �
 
 ## Automated checks
 
-`pnpm check` passed: TypeScript, **52 tests in 7 files**, and the production Chrome-extension build. The final build has no chunk-size warnings. Packages are pinned and `pnpm-lock.yaml` is included.
+`pnpm check` passed: TypeScript, **62 tests in 9 files**, and the production Chrome-extension build. The final build has no chunk-size warnings. Packages are pinned and `pnpm-lock.yaml` is included.
 
 | Boundary | Evidence |
 |---|---|
@@ -82,3 +82,15 @@ The local browser test is evidence for the implemented standard-form flow. It is
 - Chrome: reloaded the installed extension, preserved the saved India search and pairing, and clicked Refresh now. Its source reports showed 100 new finds, Freshworks 34 matched, Bosch 66 matched with a three-page limit, and Arbeitnow Outside coverage. Browser scrolling was unavailable during the final card inspection, so individual job-card rendering was not visually confirmed in this check.
 - `pnpm check` passed: TypeScript, 52 tests in seven files and the production extension build. New checks cover country metadata, bounded pagination, later-page failures, unsupported coverage without requests, no-key defaults, full-detail favorite saving, constrained URLs/authentication and distinct empty/error UI states.
 - Broad indexed search still needs a separate Brave key. This change does not scrape authenticated LinkedIn pages or provide universal site coverage. No real application was sent.
+
+
+## LinkedIn / Naukri / Indeed — 17 October 2026
+
+- Added explicit browser-import controls and filtered Google Jobs index discovery for these three boards. Manual page import is separate from unattended index refresh. Existing user preferences and three saved Opportunities were preserved. No applications were sent.
+- Verified Chrome extension reload, accessible side-panel navigation, board search links carrying the saved head/India search, toolbar-granted active-tab access and Import open job page. Live LinkedIn extraction read seven loaded public job records; all seven were filtered or duplicates under saved preferences, so no unrelated favorites were added. Public card samples included Aurrevia, Pasban, Stripe, SalesMonk and Neuralbits; browser results showed the corresponding job titles/locations. Proof screenshot is outside the repository at `work/fieldwork-portal-import.png`. Indeed and Naukri extraction are verified against HTML fixtures, not their current live layouts.
+- Browser verification exposed an activation race: newly created job tabs can activate before Chrome exposes their URL. The toolbar click now explicitly remembers the tab for later full-workspace imports. A worker integration regression covers toolbar click → full workspace → source-page script → filtered inbox, without application execution.
+- The self-contained browser reader uses job-card selectors and JobPosting JSON-LD, validates destination domains/job paths, caps 30 loaded records, rejects verification/login pages and labels incomplete/truncated descriptions as previews. It does not read cookies, account form fields, general page bodies or arbitrary hydration state, and performs no navigation or network calls.
+- The authenticated Google Jobs adapter uses the documented fixed SerpApi endpoint, at most one 10-result page per location, validates actual destination URLs and preserves explicit job-location fields. Controlled responses verify LinkedIn, Indeed and Naukri normalization, wrong-country exclusion, malicious host rejection, unavailable credentials, cache timestamps, partial location failures and preview handling.
+- Persistent local usage reservations enforce a 200-request UTC calendar-month cap before network calls; six-hour cache, concurrency coalescing, restart preservation, failures and month rollover are tested. One backend process per usage file is assumed; other apps/devices have separate usage. Keys, raw queries and provider metadata are excluded from this file.
+- Running backend authenticated check: googleJobsConfigured=false, zero provider calls, source status unconfigured with setup guidance. No real SerpApi calls or subscriptions were made. Its live provider contract and index coverage remain unverified until a key is configured. Employer feed behavior is preserved.
+- TypeScript, 62 tests in nine files and extension production build passed. LinkedIn and Indeed access constraints were checked against their official policies; no security or login controls were bypassed.
