@@ -2,9 +2,15 @@
 
 A personal Chrome job-search agent for your dad. Roles, locations, skills, exclusions, work-authorization answers and application limits are configurable. Fireworks AI powers application preparation; its key stays on the backend.
 
+## Download a release
+
+Download the prebuilt extension or the complete setup bundle from [GitHub Releases](https://github.com/sgoel2be24-cyber/fieldwork/releases). Start with [INSTALL.md](INSTALL.md) for installation on another computer. This repository is private: your dad needs repository access to download from GitHub, or you can pass him the downloaded files privately.
+
+The extension is loaded through Chrome's **Developer mode → Load unpacked**. GitHub downloads are not a one-click Chrome Web Store installation. AI and discovery need a separately configured backend; credentials and personal data are never included in release packages.
+
 ## Start locally
 
-Requires Node.js 24+ and pnpm 10.32.1. The dependencies and built extension are already present in this workspace.
+Requires Node.js 24+ and pnpm 10.32.1. Build once with `pnpm build` before loading the extension from a fresh source checkout. Release downloads include the prebuilt extension.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -139,6 +145,8 @@ pnpm typecheck
 pnpm test
 pnpm build
 ```
+
+To prepare release assets after committing changes and passing these checks, run `python3 scripts/package-release.py`. It packages the committed source and matching built extension, checks for local credential values, and writes ZIP files, installation instructions and SHA-256 checksums to the ignored `release/` directory. Publish those files with the matching version tag. See the release notes in `docs/releases/`.
 
 Tests cover API auth/origin boundaries, missing credentials, real DOCX extraction/export, Fireworks response validation, filtering, no guessed eligibility, daily limits, cloud row isolation, version conflicts and duplicate reservations. Cloud SQL is executed in local PGlite PostgreSQL during tests; a hosted Supabase smoke test remains necessary when connected.
 
